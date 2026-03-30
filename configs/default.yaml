@@ -1,0 +1,156 @@
+# SplatCabin Configuration
+# All hyperparameters for the full pipeline
+
+# --- Blender Rendering ---
+blender:
+  model_path: "data/raw/car_interior.blend"
+  output_dir: "data/raw/renders"
+  num_views: 200
+  resolution: [1024, 768]
+  camera:
+    # Camera placed inside the cabin, looking around
+    radius_range: [0.3, 0.8]       # meters from cabin center
+    elevation_range: [-15, 30]      # degrees
+    azimuth_range: [0, 360]         # degrees
+    fov: 60                         # field of view in degrees
+  depth:
+    enabled: true
+    format: "exr"                   # OpenEXR for float depth
+
+# --- COLMAP ---
+colmap:
+  input_dir: "data/raw/renders/rgb"
+  output_dir: "data/colmap"
+  camera_model: "PINHOLE"
+  use_gpu: true
+  matcher: "exhaustive"             # or "sequential" for video
+  max_image_size: 1024
+
+# --- 3DGS Training (gsplat) ---
+gsplat:
+  data_dir: "data/colmap"
+  result_dir: "data/splats"
+  iterations: 30000
+  lr:
+    means: 1.6e-4
+    scales: 5.0e-3
+    quats: 1.0e-3
+    opacities: 5.0e-2
+    sh0: 2.5e-3
+    shN: 1.25e-4
+  densify:
+    start_iter: 500
+    stop_iter: 15000
+    interval: 100
+    grad_threshold: 0.0002
+  prune:
+    opacity_threshold: 0.005
+    interval: 100
+  sh_degree: 3
+  ssim_weight: 0.2
+  data_factor: 1                    # downsample factor for images
+  batch_size: 1
+  eval_split_ratio: 0.1
+
+# --- SMPL-X Avatar ---
+avatar:
+  smplx:
+    model_dir: "data/avatars/smplx_models"
+    gender: "neutral"
+    num_betas: 10                   # body shape components
+    use_face_contour: true
+    use_pca: true
+    num_pca_comps: 12               # hand pose PCA components
+  appearance:
+    num_body_shapes: 10             # distinct body shapes to sample
+    skin_tone_range: 6              # number of skin tone variations
+    clothing_textures_dir: "data/avatars/textures"
+  pose:
+    # Pose categories with counts
+    attentive: 5
+    drowsy_head_nod: 5
+    drowsy_eyes_closed: 5
+    distracted_phone: 5
+    distracted_passenger: 5
+    eating_drinking: 5
+    reaching_back: 3
+    seatbelt_on: 5
+    seatbelt_off: 3
+
+# --- Avatar Rendering (PyTorch3D) ---
+avatar_rendering:
+  image_size: [1024, 768]
+  faces_per_pixel: 1
+  blur_radius: 0.0
+  background_color: [0.0, 0.0, 0.0]  # black, for compositing
+  lighting:
+    ambient: 0.4
+    diffuse: 0.6
+    specular: 0.2
+
+# --- Composition ---
+composition:
+  output_size: [1024, 768]
+  augmentation:
+    brightness_range: [0.7, 1.3]
+    contrast_range: [0.8, 1.2]
+    saturation_range: [0.8, 1.2]
+    gaussian_noise_std: 0.02
+    jpeg_quality_range: [70, 95]
+    # IR simulation
+    ir_simulation:
+      enabled: true
+      probability: 0.3
+  camera:
+    # DMS camera positions relative to cabin
+    positions:
+      - name: "a_pillar"
+        offset: [0.3, 0.4, 0.1]
+        look_at: [0.0, 0.0, 0.0]
+      - name: "rearview_mirror"
+        offset: [0.0, 0.5, 0.2]
+        look_at: [0.0, 0.0, -0.1]
+      - name: "steering_column"
+        offset: [0.0, 0.2, -0.1]
+        look_at: [0.0, 0.3, 0.1]
+
+# --- Synthetic Dataset Generation ---
+generation:
+  output_dir: "data/synthetic"
+  num_samples: 10000
+  train_ratio: 0.8
+  val_ratio: 0.1
+  test_ratio: 0.1
+  samples_per_scene: 50             # images per scene variation
+  annotation_format: "coco"         # or "custom"
+  save_depth: true
+  save_segmentation: true
+
+# --- Downstream DMS ---
+downstream:
+  model:
+    architectures: ["resnet50", "vit_small_patch16_224"]
+    num_classes: 10                  # matching State Farm classes
+    pretrained: true                 # ImageNet pretrained backbone
+    freeze_backbone_epochs: 5       # freeze backbone for first N epochs
+  training:
+    epochs: 50
+    batch_size: 32
+    lr: 1.0e-4
+    weight_decay: 1.0e-4
+    scheduler: "cosine"
+    warmup_epochs: 5
+    input_size: 224
+    num_workers: 4
+  evaluation:
+    real_datasets:
+      - name: "statefarm"
+        path: "data/real_datasets/statefarm"
+        num_classes: 10
+      - name: "nthu_ddd"
+        path: "data/real_datasets/nthu_ddd"
+        num_classes: 2              # alert vs drowsy
+  ablation:
+    dataset_sizes: [500, 1000, 2000, 5000, 10000]
+    pose_diversity: [5, 10, 20, 41] # number of unique poses
+    appearance_diversity: [1, 3, 6, 10]

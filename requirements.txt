@@ -1,0 +1,16 @@
+torch>=2.1.0
+torchvision
+gsplat>=1.0.0
+smplx
+pytorch3d
+timm
+pycolmap
+lpips
+pillow
+opencv-python
+numpy
+scipy
+matplotlib
+tensorboard
+pyyaml
+tqdm

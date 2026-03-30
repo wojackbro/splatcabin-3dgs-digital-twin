@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Data directories (large files)
+data/raw/
+data/colmap/
+data/splats/
+data/avatars/smplx_models/
+data/synthetic/
+data/real_datasets/
+
+# Results
+results/
+*.pt
+*.pth
+*.ckpt
+
+# Logs
+logs/
+*.log
+runs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment
+.env
+venv/
+.venv/
